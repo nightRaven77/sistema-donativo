@@ -34,15 +34,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="llaves\donativoPrivada.der">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-    <None Update="llaves\donativoPublica.der">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
-
-  <ItemGroup>
     <Folder Include="Database\Migrations\" />
     <Folder Include="Database\Queries\" />
     <Folder Include="Models\Dtos\Consultas\" />

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -112,11 +113,21 @@ namespace donativos
 
             // Registrar el servicio de mapeo de unidades de red
             services.AddSingleton<INetworkMappingService, NetworkMappingService>();
+
+            // Soporte para Proxy Inverso (Nginx / Caddy / Traefik)
+            services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.KnownNetworks.Clear();
+                options.KnownProxies.Clear();
+            });
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env, INetworkMappingService networkMappingService, ILogger<Startup> logger)
         {
+            app.UseForwardedHeaders();
+
             // Middleware de manejo de excepciones (debe ir primero)
             app.UseMiddleware<ExceptionHandlingMiddleware>();
 
@@ -130,7 +141,10 @@ namespace donativos
                 app.UseHsts();
             }
 
-            app.UseHttpsRedirection();
+            if (Configuration.GetValue<bool>("AppSettings:EnableHttpsRedirection", false))
+            {
+                app.UseHttpsRedirection();
+            }
             app.UseStaticFiles();
             app.UseRouting();
             app.UseSession(); // Session debe ir ANTES de Authentication/Authorization

@@ -15,6 +15,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 
 using System.Security.Cryptography;
@@ -43,8 +44,15 @@ namespace apiDonativos
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseNpgsql(_configuration.GetConnectionString("donativosCn")));
 
-            // variable que procesará y generará la llave pública
-            string pathKey = Path.Combine(contentRoot, _configuration["Jwt:Asymmetric:PublicKey"]);
+            // Validar y cargar llave pública RSA (montaje externo en producción)
+            string publicKeyConfig = _configuration["Jwt:Asymmetric:PublicKey"] ?? "/app/jwt-keys/donativoPublica.der";
+            string pathKey = Path.Combine(contentRoot, publicKeyConfig);
+            if (!File.Exists(pathKey))
+            {
+                throw new FileNotFoundException(
+                    $"Clave pública RSA no encontrada en '{pathKey}'. " +
+                    "Ejecuta './scripts/generate-jwt-keys.sh' o configura 'Jwt__Asymmetric__PublicKey'.");
+            }
 
             RSA publicRsa = RSA.Create();
 
@@ -62,7 +70,7 @@ namespace apiDonativos
                 options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
             }).AddJwtBearer(options =>
             {
-                options.RequireHttpsMetadata = false;
+                options.RequireHttpsMetadata = _configuration.GetValue<bool>("Jwt:RequireHttpsMetadata", false);
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     IssuerSigningKey = publicKey,
@@ -112,6 +120,14 @@ namespace apiDonativos
 
             services.AddScoped<apiDonativos.Services.Consulta.IConsultaService, apiDonativos.Services.Consulta.ConsultaService>();
 
+            // Soporte para Proxy Inverso (Nginx / Caddy / Traefik)
+            services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.KnownNetworks.Clear();
+                options.KnownProxies.Clear();
+            });
+
             // Configuración de Swagger/OpenAPI
             services.AddEndpointsApiExplorer();
             services.AddSwaggerGen();
@@ -125,6 +141,8 @@ namespace apiDonativos
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
         public void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
+            app.UseForwardedHeaders();
+
             if (env.IsDevelopment())
             {
                 app.UseDeveloperExceptionPage();

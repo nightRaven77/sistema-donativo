@@ -11,3 +11,7 @@
 *.bak
 *.sql
 database/
+.env
+secrets/
+*.der
+scripts/

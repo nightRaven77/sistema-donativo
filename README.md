@@ -41,14 +41,22 @@ sistema-donativos/
 
 La forma recomendada de ejecutar el ecosistema completo (Frontend, API y PostgreSQL) es usando **Docker Compose**. En el primer arranque, el motor de base de datos **se inicializa automáticamente** ejecutando `database/init.sql`.
 
-### 1. Iniciar todos los servicios:
+### 1. Preparar variables de entorno y llaves JWT (primera vez):
+```bash
+cp .env.example .env
+./scripts/generate-jwt-keys.sh ./secrets/jwt
+```
+
+Edita `.env` para definir una contraseña segura en `POSTGRES_PASSWORD` (en producción nunca reutilices contraseñas de ejemplo).
+
+### 2. Iniciar todos los servicios:
 ```bash
 docker compose up -d
 ```
 
 *(Si modificaste código o paquetes, reconstruye las imágenes con `docker compose up -d --build`.)*
 
-### 2. Servicios disponibles:
+### 3. Servicios disponibles:
 
 | Componente | Servicio | URL / Puerto | Descripción |
 | :--- | :--- | :--- | :--- |
@@ -70,8 +78,8 @@ El entorno utiliza **`postgres:16-alpine`**, nativo tanto en procesadores Intel/
 - **Host / Servidor**: `localhost`
 - **Puerto**: `5432`
 - **Base de Datos**: `donativos_db`
-- **Usuario**: `donativos`
-- **Contraseña**: `Donativos2026!`
+- **Usuario**: `donativos` (o el valor de `POSTGRES_USER` en `.env`)
+- **Contraseña**: configurada en `POSTGRES_PASSWORD` dentro de `.env`
 
 ### Acceso rápido por terminal (`psql`):
 ```bash
@@ -121,12 +129,21 @@ dotnet run --project src/SistemaDonativos.Web
 
 | Variable | Descripción | Valor por Defecto en Docker |
 | :--- | :--- | :--- |
-| `ConnectionStrings__donativosCn` | Cadena de conexión a PostgreSQL | `Host=postgres;Port=5432;Database=donativos_db;Username=donativos;Password=...` |
+| `ConnectionStrings__donativosCn` | Cadena de conexión a PostgreSQL | Construida con variables de `.env` (`Host=postgres;...`) |
+| `Jwt__Asymmetric__PublicKey` | Ruta de la llave pública RSA (PKCS#1 DER) | `/app/jwt-keys/donativoPublica.der` (montaje `:ro`) |
+| `Jwt__Asymmetric__PrivateKey` | Ruta de la llave privada RSA (PKCS#1 DER) | `/app/jwt-keys/donativoPrivada.der` (montaje `:ro`) |
+| `Jwt__RequireHttpsMetadata` | Exigir HTTPS para metadatos de autenticación JWT | `false` |
+| `AppSettings__EnableHttpsRedirection` | Activar redirección HTTP -> HTTPS directa en Web | `false` (recomendado detrás de proxy TLS) |
 | `apiUrl` | URL de la API consumida por la Web | `http://api:8080/` |
 | `ASPNETCORE_ENVIRONMENT` | Entorno de ASP.NET Core | `Production` (Docker) / `Development` (Local) |
 | `FileStorage__NasPath` | Ruta para almacenamiento persistente de archivos/comprobantes | `/app/uploads` (volumen `web-uploads`) |
 | `DataProtection__KeysPath` | Carpeta persistente para llaves de sesión/cookies Web | `/app/keys` (volumen `web-keys`) |
 | `logPath__path` | Ruta para logs estructurados | `/app/logs/api-.txt` |
+
+### 🔒 Seguridad y Despliegue detrás de Proxy Inverso (Nginx / Caddy / Traefik)
+- **Secretos fuera de Git**: `.env`, `secrets/` y `*.der` están excluidos en `.gitignore` y `.dockerignore`.
+- **Rotación de llaves JWT**: Ejecuta `./scripts/generate-jwt-keys.sh ./secrets/jwt` antes de desplegar en un nuevo entorno o cliente y reinicia el servicio `api`.
+- **Proxy Inverso TLS**: Tanto `api` como `web` procesan `X-Forwarded-For` y `X-Forwarded-Proto` mediante `UseForwardedHeaders()`. Al usar Nginx/Caddy/Traefik con HTTPS terminado en el proxy, mantén `WEB_ENABLE_HTTPS_REDIRECTION=false` y reenvía `X-Forwarded-Proto: https`.
 
 ---
 

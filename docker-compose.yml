@@ -7,17 +7,17 @@ services:
     container_name: donativos-db
     restart: unless-stopped
     environment:
-      - POSTGRES_DB=donativos_db
-      - POSTGRES_USER=donativos
-      - POSTGRES_PASSWORD=Donativos2026!
+      - POSTGRES_DB=${POSTGRES_DB:-donativos_db}
+      - POSTGRES_USER=${POSTGRES_USER:-donativos}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
       - TZ=America/Mexico_City
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U donativos -d donativos_db"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -34,14 +34,18 @@ services:
     container_name: donativos-api
     restart: unless-stopped
     ports:
-      - "5001:8080"
+      - "${API_PORT:-5001}:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__donativosCn=Host=postgres;Port=5432;Database=donativos_db;Username=donativos;Password=Donativos2026!;
+      - ConnectionStrings__donativosCn=Host=postgres;Port=5432;Database=${POSTGRES_DB:-donativos_db};Username=${POSTGRES_USER:-donativos};Password=${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env};
+      - Jwt__Asymmetric__PublicKey=/app/jwt-keys/donativoPublica.der
+      - Jwt__Asymmetric__PrivateKey=/app/jwt-keys/donativoPrivada.der
+      - Jwt__RequireHttpsMetadata=${JWT_REQUIRE_HTTPS_METADATA:-false}
       - logPath__path=/app/logs/api-.txt
     volumes:
       - api-logs:/app/logs
+      - ${JWT_KEYS_DIR:-./secrets/jwt}:/app/jwt-keys:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -58,13 +62,14 @@ services:
     container_name: donativos-web
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "${WEB_PORT:-8080}:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:8080
       - apiUrl=http://api:8080/
       - FileStorage__NasPath=/app/uploads
       - DataProtection__KeysPath=/app/keys
+      - AppSettings__EnableHttpsRedirection=${WEB_ENABLE_HTTPS_REDIRECTION:-false}
     volumes:
       - web-uploads:/app/uploads
       - web-keys:/app/keys

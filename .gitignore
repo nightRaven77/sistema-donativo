@@ -8,6 +8,8 @@ node_modules
 # dotenv files
 .env
 state/
+secrets/
+*.der
 
 # User-specific files
 *.rsuser

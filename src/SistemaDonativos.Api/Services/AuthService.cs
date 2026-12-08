@@ -54,11 +54,14 @@ namespace apiDonativos.Services
         private RSA LoadPrivateKey()
         {
             RSA privateRsa = RSA.Create();
-            string privateKeyPath = Path.Combine(_contentRoot, _configuration["Jwt:Asymmetric:PrivateKey"] ?? "llaves/donativoPrivada.der");
+            string configuredPath = _configuration["Jwt:Asymmetric:PrivateKey"] ?? "/app/jwt-keys/donativoPrivada.der";
+            string privateKeyPath = Path.Combine(_contentRoot, configuredPath);
 
             if (!File.Exists(privateKeyPath))
             {
-                throw new FileNotFoundException($"Clave privada no encontrada en: {privateKeyPath}");
+                throw new FileNotFoundException(
+                    $"Clave privada RSA no encontrada en '{privateKeyPath}'. " +
+                    "Ejecuta './scripts/generate-jwt-keys.sh' o configura 'Jwt__Asymmetric__PrivateKey'.");
             }
 
             privateRsa.ImportRSAPrivateKey(
