@@ -1,5 +1,6 @@
 @{
     Layout = null;
+    var brand = BrandingConfig.Value;
 }
 
 <!DOCTYPE html>
@@ -7,65 +8,88 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Error - Sistema de Donativos</title>
-    <link href="~/assets/dist/css/login.css" rel="stylesheet" />
+    <title>Error - @brand.ShortName</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    @await Html.PartialAsync("_BrandTheme")
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <link rel="icon" type="image/x-icon" href="~/assets/imagenes/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="@brand.FaviconPath">
     <style>
+        body {
+            margin: 0;
+            font-family: var(--nr-font-sans, Inter, Arial, sans-serif);
+            background-color: var(--brand-base, #111827);
+            color: var(--brand-base, #111827);
+        }
         .error-container {
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
-            background: linear-gradient(135deg, #0284c7 0%, #1e3a8a 100%);
+            background:
+                radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.16) 0%, transparent 45%),
+                linear-gradient(160deg, var(--brand-base, #111827) 0%, #0b0f19 100%);
             padding: 20px;
         }
         .error-card {
-            background: white;
-            border-radius: 12px;
+            background: #ffffff;
+            border-radius: 16px;
             padding: 40px;
             max-width: 500px;
+            width: 100%;
             text-align: center;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+        }
+        .error-brand-mark {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+            margin: 0 auto 18px auto;
+            display: block;
         }
         .error-icon {
-            font-size: 72px;
-            color: #1e3a8a;
-            margin-bottom: 20px;
+            font-size: 56px;
+            color: var(--brand-danger, #B91C1C);
+            margin-bottom: 16px;
         }
         .error-title {
-            font-size: 32px;
-            font-weight: bold;
-            color: #2d2d2d;
-            margin-bottom: 10px;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--brand-base, #111827);
+            margin: 0 0 10px 0;
         }
         .error-message {
-            color: #666;
-            margin-bottom: 30px;
+            color: #475569;
+            margin: 0 0 28px 0;
             line-height: 1.6;
         }
         .btn-home {
-            background: linear-gradient(135deg, #0284c7 0%, #1e3a8a 100%);
-            color: white;
-            padding: 12px 30px;
+            background-color: var(--brand-primary, #2563EB);
+            color: #ffffff;
+            padding: 12px 28px;
             border: none;
-            border-radius: 6px;
-            font-weight: bold;
+            border-radius: 8px;
+            font-weight: 600;
             text-decoration: none;
-            display: inline-block;
-            transition: transform 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s ease, transform 0.2s ease;
         }
         .btn-home:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            background-color: #1d4ed8;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
         }
     </style>
 </head>
 <body>
     <div class="error-container">
         <div class="error-card">
-            <div class="error-icon">
+            <img src="@brand.MarkPath" alt="@brand.MarkAltText" class="error-brand-mark" />
+            <div class="error-icon" aria-hidden="true">
                 <i class="fas fa-exclamation-triangle"></i>
             </div>
             <h1 class="error-title">¡Ups! Algo salió mal</h1>
@@ -74,7 +98,7 @@
                 y estamos trabajando para solucionarlo.
             </p>
             <a href="@Url.Action("Login", "Acceso")" class="btn-home">
-                <i class="fas fa-home"></i> Volver al Inicio
+                <i class="fas fa-home" aria-hidden="true"></i> Volver al Inicio
             </a>
         </div>
     </div>

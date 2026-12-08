@@ -1,16 +1,17 @@
 using apiDonativos.Models;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;  // ? NUEVO
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
+using NpgsqlTypes;
 using System;
 using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
 using System.IO;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace apiDonativos.Services
@@ -18,7 +19,7 @@ namespace apiDonativos.Services
     public interface IAuthService
     {
         string GenerateToken(string username, int bodegaID, int id_usuario);
-        Task<AuthResult> ValidateCredentialsAsync(string username, string password, System.Threading.CancellationToken cancellationToken = default);
+        Task<AuthResult> ValidateCredentialsAsync(string username, string password, CancellationToken cancellationToken = default);
         AuthResult ValidateCredentials(string username, string password);
     }
 
@@ -70,7 +71,6 @@ namespace apiDonativos.Services
 
         public string GenerateToken(string username, int bodegaID, int id_usuario)
         {
-            // ? SEGURIDAD: Log generación de token (sin datos sensibles)
             _logger.LogInformation(
                 "Generando token JWT. Usuario: {Username}, BodegaID: {BodegaId}, UserId: {UserId}",
                 username,
@@ -102,14 +102,13 @@ namespace apiDonativos.Services
             }
             catch (Exception ex)
             {
-                // ? SEGURIDAD: Log error sin exponer detalles sensibles
                 _logger.LogError(
                     ex,
                     "Error al generar token JWT. Usuario: {Username}",
                     username
                 );
 
-                throw new Exception($"Error al generar el token de autenticación", ex);
+                throw new Exception("Error al generar el token de autenticación", ex);
             }
         }
 
@@ -118,9 +117,8 @@ namespace apiDonativos.Services
             _privateRsa?.Dispose();
         }
 
-        public async Task<AuthResult> ValidateCredentialsAsync(string username, string password, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<AuthResult> ValidateCredentialsAsync(string username, string password, CancellationToken cancellationToken = default)
         {
-            // ? SEGURIDAD: NO loguear la contraseña
             _logger.LogInformation(
                 "Intentando validar credenciales de forma asíncrona. Usuario: {Username}",
                 username
@@ -139,81 +137,103 @@ namespace apiDonativos.Services
 
             try
             {
-                using (var connection = new SqlConnection(_configuration["ConnectionStrings:donativosCn"]))
+                const string query = @"
+                    SELECT
+                        u.id_usuario,
+                        u.passwordhash,
+                        u.passwordsalt,
+                        a.nombre AS centro_acopio,
+                        a.id_almacen AS centro_id,
+                        u.nombrecompleto AS nombre_completo
+                    FROM usuarios u
+                    INNER JOIN almacenes a ON u.id_almacen = a.id_almacen
+                    WHERE LOWER(u.usuario) = LOWER(@usuario)
+                      AND u.activo = TRUE
+                    LIMIT 1;";
+
+                using (var connection = new NpgsqlConnection(_configuration["ConnectionStrings:donativosCn"]))
                 {
                     await connection.OpenAsync(cancellationToken);
 
-                    using (var command = new SqlCommand("LoginUsuario", connection))
+                    using (var command = new NpgsqlCommand(query, connection))
                     {
-                        command.CommandType = System.Data.CommandType.StoredProcedure;
-                        command.Parameters.AddWithValue("@usuario", username);
-                        command.Parameters.AddWithValue("@pass", password);
+                        command.Parameters.Add(new NpgsqlParameter("@usuario", NpgsqlDbType.Varchar) { Value = username });
 
                         using (var dataReader = await command.ExecuteReaderAsync(cancellationToken))
                         {
-                            if (await dataReader.ReadAsync(cancellationToken))
+                            if (!await dataReader.ReadAsync(cancellationToken))
                             {
-                                int userId = Convert.ToInt32(dataReader["id_usuario"]);
-
-                                if (userId <= 0)
-                                {
-                                    // ? SEGURIDAD: Log intento fallido (sin revelar detalles)
-                                    _logger.LogWarning(
-                                        "Intento de login fallido. Usuario: {Username}",
-                                        username
-                                    );
-
-                                    return new AuthResult
-                                    {
-                                        IsSuccess = false,
-                                        ErrorMessage = "Usuario o contraseña incorrectos"
-                                    };
-                                }
-
-                                string centroAcopio = dataReader["centro_acopio"]?.ToString() ?? string.Empty;
-                                int centroId = Convert.ToInt32(dataReader["centro_id"]);
-                                string nombreCompleto = dataReader["nombre_completo"]?.ToString() ?? string.Empty;
-
-                                if (string.IsNullOrWhiteSpace(centroAcopio) || centroId <= 0)
-                                {
-                                    _logger.LogError(
-                                        "Usuario autenticado pero datos de centro inválidos. UserId: {UserId}",
-                                        userId
-                                    );
-
-                                    return new AuthResult
-                                    {
-                                        IsSuccess = false,
-                                        ErrorMessage = "Datos del centro de acopio inválidos"
-                                    };
-                                }
-
-                                // ? SEGURIDAD: Log login exitoso
-                                _logger.LogInformation(
-                                    "Login exitoso. Usuario: {Username}, UserId: {UserId}, Centro: {CentroId}",
-                                    username,
-                                    userId,
-                                    centroId
+                                _logger.LogWarning(
+                                    "Intento de login fallido. Usuario no encontrado o inactivo: {Username}",
+                                    username
                                 );
 
                                 return new AuthResult
                                 {
-                                    IsSuccess = true,
-                                    UserId = userId,
-                                    CentroAcopio = centroAcopio,
-                                    CentroId = centroId,
-                                    nombreCompleto = nombreCompleto
+                                    IsSuccess = false,
+                                    ErrorMessage = "Usuario o contraseña incorrectos"
                                 };
                             }
+
+                            var storedHash = dataReader["passwordhash"] as byte[];
+                            var storedSalt = dataReader["passwordsalt"] as byte[];
+
+                            if (!PasswordHashHelper.VerifyPassword(password, storedSalt, storedHash))
+                            {
+                                _logger.LogWarning(
+                                    "Credenciales no válidas. Usuario: {Username}",
+                                    username
+                                );
+
+                                return new AuthResult
+                                {
+                                    IsSuccess = false,
+                                    ErrorMessage = "Credenciales no válidas"
+                                };
+                            }
+
+                            int userId = Convert.ToInt32(dataReader["id_usuario"]);
+                            string centroAcopio = dataReader["centro_acopio"]?.ToString() ?? string.Empty;
+                            int centroId = Convert.ToInt32(dataReader["centro_id"]);
+                            string nombreCompleto = dataReader["nombre_completo"]?.ToString() ?? string.Empty;
+
+                            if (string.IsNullOrWhiteSpace(centroAcopio) || centroId <= 0)
+                            {
+                                _logger.LogError(
+                                    "Usuario autenticado pero datos de centro inválidos. UserId: {UserId}",
+                                    userId
+                                );
+
+                                return new AuthResult
+                                {
+                                    IsSuccess = false,
+                                    ErrorMessage = "Datos del centro de acopio inválidos"
+                                };
+                            }
+
+                            _logger.LogInformation(
+                                "Login exitoso. Usuario: {Username}, UserId: {UserId}, Centro: {CentroId}",
+                                username,
+                                userId,
+                                centroId
+                            );
+
+                            return new AuthResult
+                            {
+                                IsSuccess = true,
+                                UserId = userId,
+                                CentroAcopio = centroAcopio,
+                                CentroId = centroId,
+                                nombreCompleto = nombreCompleto
+                            };
                         }
                     }
                 }
             }
-            catch (SqlException sqlEx)
+            catch (NpgsqlException pgEx)
             {
-                // ? SEGURIDAD: Log error BD sin exponer estructura
                 _logger.LogError(
-                    sqlEx,
+                    pgEx,
                     "Error de base de datos en validación de credenciales. Usuario: {Username}",
                     username
                 );
@@ -226,7 +246,6 @@ namespace apiDonativos.Services
             }
             catch (Exception ex)
             {
-                // ? SEGURIDAD: Log error inesperado
                 _logger.LogError(
                     ex,
                     "Error inesperado en validación. Usuario: {Username}",
@@ -239,18 +258,6 @@ namespace apiDonativos.Services
                     ErrorMessage = "Error inesperado durante la validación"
                 };
             }
-
-            // ? SEGURIDAD: Log intento fallido sin detalles
-            _logger.LogWarning(
-                "Credenciales no válidas. Usuario: {Username}",
-                username
-            );
-
-            return new AuthResult
-            {
-                IsSuccess = false,
-                ErrorMessage = "Credenciales no válidas"
-            };
         }
 
         public AuthResult ValidateCredentials(string username, string password)

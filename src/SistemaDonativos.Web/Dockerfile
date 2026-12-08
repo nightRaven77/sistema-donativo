@@ -25,6 +25,8 @@ EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ASPNETCORE_ENVIRONMENT=Production
 
+RUN mkdir -p /app/keys /app/uploads && chown -R $APP_UID /app/keys /app/uploads
+
 USER $APP_UID
 
 COPY --from=build /app/publish .

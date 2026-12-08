@@ -10,3 +10,4 @@
 **/TestResults
 *.bak
 *.sql
+database/

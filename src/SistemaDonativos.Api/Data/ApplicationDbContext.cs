@@ -38,10 +38,6 @@ namespace apiDonativos
         public DbSet<MovimientoInventario> movimientos_inventario { get; set; }
 
         #endregion
-        #region Usuarios
-        public DbSet<RegistrarUsuarioResultado> RegistrarUsuarioResultados { get; set; }
-        //public DbSet<ActualizarPassResultado> ActualizarPassResultados{ get; set; }
-        #endregion
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
@@ -109,9 +105,6 @@ namespace apiDonativos
 
             modelBuilder.Entity<MovimientoInventario>()
                 .HasKey(m => m.id_movimiento);
-
-            modelBuilder.Entity<RegistrarUsuarioResultado>()
-                .HasNoKey();
 
             // Configurar relación de clave foránea
             modelBuilder.Entity<Articulo>()
@@ -181,16 +174,31 @@ namespace apiDonativos
 
             modelBuilder.Entity<Bitacora>()
                 .Property(b => b.fecha_hora)
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql("NOW()");
 
             // ✅ NUEVO: Valores por defecto para fechas en Salida
             modelBuilder.Entity<Salida>()
                 .Property(s => s.fecha_registro)
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql("NOW()");
 
             modelBuilder.Entity<Salida>()
                 .Property(s => s.fecha_actualizacion)
-                .HasDefaultValueSql("GETDATE()");
+                .HasDefaultValueSql("NOW()");
+
+            // Normalizar nombres de tablas y columnas a minúsculas para PostgreSQL
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+            {
+                var tableName = entity.GetTableName();
+                if (!string.IsNullOrEmpty(tableName))
+                    entity.SetTableName(tableName.ToLowerInvariant());
+
+                foreach (var property in entity.GetProperties())
+                {
+                    var colName = property.GetColumnName();
+                    if (!string.IsNullOrEmpty(colName))
+                        property.SetColumnName(colName.ToLowerInvariant());
+                }
+            }
 
         }
     }

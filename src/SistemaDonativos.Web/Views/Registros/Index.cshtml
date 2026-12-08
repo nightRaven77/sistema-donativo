@@ -3,6 +3,7 @@
 *@
 @using Microsoft.AspNetCore.Http
 @{
+    var brand = BrandingConfig.Value;
 }
 
 <!doctype html>
@@ -10,15 +11,15 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="">
-    <meta name="author" content="">
+    <meta name="description" content="@brand.OrganizationName">
+    <meta name="author" content="@brand.PoweredByText">
     <meta name="generator" content="">
-    <title>Sistema de Donativos</title>
+    <title>@brand.ShortName</title>
 
-    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+    <!-- Google Fonts normativas: Inter & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 
     <!-- Bootstrap core CSS -->
     <link href="~/assets/dist/css/bootstrap.min.css" rel="stylesheet" asp-append-version="true">
@@ -48,8 +49,9 @@
     <script src="~/Scripts/traspasos.js" asp-append-version="true"></script>
     <script src="~/Scripts/reportes.js" asp-append-version="true"></script>
     <script src="~/Scripts/consulta.js" asp-append-version="true"></script>
+    @await Html.PartialAsync("_BrandTheme")
     <link href="~/Scripts/styles.css" rel="stylesheet" asp-append-version="true" />
-    <link rel="icon" type="image/x-icon" href="~/assets/imagenes/favicon.ico">
+    <link rel="icon" type="image/svg+xml" href="@brand.FaviconPath">
 
     <!-- DataTables CSS -->
     <link rel="stylesheet" href="https://cdn.datatables.net/1.13.7/css/dataTables.bootstrap5.min.css">
@@ -79,7 +81,7 @@
         <button type="button" onclick="App.toggleMobileSidebar()" class="text-white border-0 bg-transparent p-2" aria-label="Abrir menú de navegación">
             <i class="fas fa-bars text-xl" aria-hidden="true"></i>
         </button>
-        <span class="font-bold text-sm tracking-wide">Sistema de Donativos</span>
+        <span class="font-bold text-sm tracking-wide">@brand.ShortName</span>
         <span class="text-xs text-stone-300 truncate" style="max-width: 140px;">@ViewBag.centro</span>
     </header>
     <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="App.closeMobileSidebar()" aria-hidden="true"></div>
@@ -88,52 +90,67 @@
         <!-- Sidebar -->
         <aside id="appSidebar" class="w-64 text-white flex-shrink-0 shadow-xl fixed h-full z-50" aria-label="Barra lateral">
             <div class="sidebar-header">
-                <img src="~/assets/imagenes/logo.png" alt="Logotipo Sistema de Donativos" class="w-full" style="max-height: 54px; object-fit: contain;">
-                <p class="text-stone-400 uppercase mt-2 font-semibold" style="font-size: 0.68rem; letter-spacing: 0.08em; margin-bottom: 0;">Control de Inventario y Acopio</p>
+                <div class="sidebar-brand-row">
+                    <div class="sidebar-mark-badge">
+                        <img src="@brand.MarkPath" alt="@brand.MarkAltText" width="34" height="34">
+                    </div>
+                    <div class="sidebar-brand-text">
+                        <p class="sidebar-brand-title">@brand.ShortName</p>
+                        <p class="sidebar-brand-subtitle">@brand.Subtitle</p>
+                    </div>
+                </div>
             </div>
 
             <nav class="sidebar-nav" aria-label="Navegación principal">
                 <div class="sidebar-section-label">Recepción</div>
                 <a href="#inicio" onclick="App.loadView(event, 'inicio'); return false;" class="sidebar-item active-tab flex items-center px-6 py-3" aria-current="page">
-                    <i class="fas fa-home w-6" style="color:var(--dorado)" aria-hidden="true"></i>
+                    <i class="fas fa-home w-6 sidebar-item-icon" aria-hidden="true"></i>
                     <span class="ml-3">Inicio</span>
                 </a>
                 <a href="#registros" onclick="App.loadView(event, 'registros'); return false;" class="sidebar-item flex items-center px-6 py-3">
-                    <i class="fas fa-plus-circle w-6" style="color:var(--dorado)" aria-hidden="true"></i>
+                    <i class="fas fa-plus-circle w-6 sidebar-item-icon" aria-hidden="true"></i>
                     <span class="ml-3">Nuevo Registro</span>
                 </a>
                 <a href="#consulta" onclick="App.loadView(event, 'consulta'); return false;" class="sidebar-item flex items-center px-6 py-3">
-                    <i class="fas fa-search w-6" style="color:var(--dorado)" aria-hidden="true"></i>
+                    <i class="fas fa-search w-6 sidebar-item-icon" aria-hidden="true"></i>
                     <span class="ml-3">Consulta e Inventario</span>
                 </a>
 
                 <div class="sidebar-section-label mt-3">Operaciones</div>
                 <a href="#salidas" onclick="App.loadView(event, 'salidas'); return false;" class="sidebar-item flex items-center px-6 py-3">
-                    <i class="fas fa-arrow-up w-6" style="color:var(--dorado)" aria-hidden="true"></i>
+                    <i class="fas fa-arrow-up w-6 sidebar-item-icon" aria-hidden="true"></i>
                     <span class="ml-3">Salidas</span>
                 </a>
                 <a href="#traspasos" onclick="App.loadView(event, 'traspasos'); return false;" class="sidebar-item flex items-center px-6 py-3">
-                    <i class="fa-solid fa-arrows-left-right w-6" style="color:var(--dorado)" aria-hidden="true"></i>
+                    <i class="fa-solid fa-arrows-left-right w-6 sidebar-item-icon" aria-hidden="true"></i>
                     <span class="ml-3">Traspasos</span>
                 </a>
                 <a href="#reportes" onclick="App.loadView(event, 'reportes'); return false;" class="sidebar-item flex items-center px-6 py-3">
-                    <i class="fa-solid fa-file-lines w-6" style="color:var(--dorado)" aria-hidden="true"></i>
+                    <i class="fa-solid fa-file-lines w-6 sidebar-item-icon" aria-hidden="true"></i>
                     <span class="ml-3">Reportes Excel</span>
                 </a>
                 <a href="#dashboard" onclick="App.loadView(event, 'dashboard'); return false;" class="sidebar-item flex items-center px-6 py-3">
-                    <i class="fas fa-chart-line w-6" style="color:var(--dorado)" aria-hidden="true"></i>
+                    <i class="fas fa-chart-line w-6 sidebar-item-icon" aria-hidden="true"></i>
                     <span class="ml-3">Panel Operativo</span>
                 </a>
 
                 <div class="sidebar-section-label mt-3">Sesión</div>
                 <form action="@Url.Action("CerrarSesion", "Registros")" method="post" style="margin: 0;">
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="sidebar-item flex items-center px-6 py-3 text-red-400 hover:text-red-300 w-full text-left border-0 bg-transparent cursor-pointer">
+                    <button type="submit" class="sidebar-item sidebar-logout-btn flex items-center px-6 py-3 w-full text-left border-0 bg-transparent cursor-pointer">
                         <i class="fas fa-sign-out-alt w-6" aria-hidden="true"></i>
                         <span class="ml-3">Cerrar Sesión</span>
                     </button>
                 </form>
             </nav>
+
+            @if (brand.ShowPoweredBy)
+            {
+                <div class="sidebar-footer-brand">
+                    <span class="brand-powered-label">Tecnología</span>
+                    <span>@brand.PoweredByText</span>
+                </div>
+            }
         </aside>
 
         <!-- Main Content -->

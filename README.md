@@ -11,18 +11,19 @@ El proyecto está organizado como un **Monorepo** moderno en **.NET 10** bajo un
 ```
 sistema-donativos/
 ├── SistemaDonativos.sln         # Solución principal que agrupa todos los proyectos
-├── docker-compose.yml           # Orquestación de servicios (Base de Datos + API + Web)
+├── docker-compose.yml           # Orquestación de servicios (PostgreSQL + API + Web)
 ├── .dockerignore                # Reglas de exclusión para imágenes Docker
-├── respaldoDonativos.bak        # Respaldo limpio de la base de datos SQL Server
+├── database/
+│   └── init.sql                 # Esquema PostgreSQL (20 tablas) y datos semilla iniciales
 ├── src/
 │   ├── SistemaDonativos.Shared/ # Biblioteca de clases común (.NET 10)
 │   │   ├── Models/              # DTOs y contratos compartidos (ej. AuthDtos.cs)
 │   │   └── SistemaDonativos.Shared.csproj
 │   │
 │   ├── SistemaDonativos.Api/    # Backend REST API (.NET 10)
-│   │   ├── Controllers/         # Endpoints REST (Auth, Donativos, Inventario, etc.)
+│   │   ├── Controllers/         # Endpoints REST (Auth, Donativos, Inventario, Reportes, etc.)
 │   │   ├── Middleware/          # Manejador global de excepciones y correlación
-│   │   ├── Services/            # Lógica de negocio y accesos asíncronos a BD
+│   │   ├── Services/            # Lógica de negocio y consultas Npgsql / EF Core
 │   │   ├── Dockerfile           # Construcción multi-stage optimizada
 │   │   └── SistemaDonativos.Api.csproj
 │   │
@@ -38,12 +39,14 @@ sistema-donativos/
 
 ## 🚀 Despliegue Rápido con Docker Compose
 
-La forma recomendada y más rápida de ejecutar el ecosistema completo (Frontend, API y Base de Datos) es usando **Docker Compose**:
+La forma recomendada de ejecutar el ecosistema completo (Frontend, API y PostgreSQL) es usando **Docker Compose**. En el primer arranque, el motor de base de datos **se inicializa automáticamente** ejecutando `database/init.sql`.
 
 ### 1. Iniciar todos los servicios:
 ```bash
 docker compose up -d
 ```
+
+*(Si modificaste código o paquetes, reconstruye las imágenes con `docker compose up -d --build`.)*
 
 ### 2. Servicios disponibles:
 
@@ -52,38 +55,38 @@ docker compose up -d
 | **Frontend Web** | `web` | [http://localhost:8080](http://localhost:8080) | Interfaz visual del sistema |
 | **API REST** | `api` | [http://localhost:5001](http://localhost:5001) | Backend y servicios REST |
 | **Health Check** | `api` | [http://localhost:5001/health](http://localhost:5001/health) | Diagnóstico de salud en vivo |
-| **SQL Server** | `sqlserver`| `localhost:1433` | Motor de base de datos |
+| **PostgreSQL 16** | `postgres` | `localhost:5432` | Motor de base de datos nativo |
 
 > [!NOTE]  
 > El puerto de la API en el host está mapeado a `5001:8080` para evitar colisiones con el receptor AirPlay de macOS que reserva el puerto 5000.
 
 ---
 
-## 🗄️ Base de Datos y Restauración
+## 🗄️ Base de Datos (PostgreSQL 16)
 
-El entorno de base de datos utiliza **Microsoft SQL Server 2022** con emulación `linux/amd64` para compatibilidad nativa tanto en procesadores Intel/AMD como en **Apple Silicon (M1/M2/M3/M4)**.
+El entorno utiliza **`postgres:16-alpine`**, nativo tanto en procesadores Intel/AMD como en **Apple Silicon (M1/M2/M3/M4)**, con inicialización automática al crear el volumen por primera vez mediante `database/init.sql`.
 
-### Credenciales predeterminadas de desarrollo:
-- **Servidor**: `localhost,1433`
-- **Usuario**: `sa`
+### Parámetros de conexión (DBeaver, pgAdmin, DataGrip, TablePlus):
+- **Host / Servidor**: `localhost`
+- **Puerto**: `5432`
+- **Base de Datos**: `donativos_db`
+- **Usuario**: `donativos`
 - **Contraseña**: `Donativos2026!`
-- **Base de Datos**: `DonativosDB`
-- **Trust Server Certificate**: `True`
 
-### Cómo restaurar la base de datos desde el archivo `.bak`:
-Si creas un contenedor nuevo o necesitas restablecer la base de datos a su estado inicial, ejecuta:
-
+### Acceso rápido por terminal (`psql`):
 ```bash
-docker exec -i donativos-db /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Donativos2026!' -C -Q \
-"RESTORE DATABASE [DonativosDB] FROM DISK = '/var/opt/mssql/backup/respaldoDonativos.bak' \
-WITH MOVE 'DonativosDB' TO '/var/opt/mssql/data/DonativosDB.mdf', \
-MOVE 'DonativosDB_log' TO '/var/opt/mssql/data/DonativosDB_log.ldf', REPLACE;"
+# Abrir sesión interactiva
+docker exec -it donativos-db psql -U donativos -d donativos_db
+
+# Listar todas las tablas creadas
+docker exec -i donativos-db psql -U donativos -d donativos_db -c "\dt"
 ```
 
-Para verificar que las 21 tablas se hayan restaurado:
+### Reiniciar la base de datos desde cero (opcional):
+Si deseas borrar todos los datos y volver a ejecutar `database/init.sql` limpiamente:
 ```bash
-docker exec -i donativos-db /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Donativos2026!' -C -d DonativosDB -Q \
-"SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE';"
+docker compose down -v
+docker compose up -d
 ```
 
 ---
@@ -94,7 +97,7 @@ Si deseas ejecutar o depurar los proyectos directamente en tu máquina anfitrion
 
 ### Requisitos previos:
 - [.NET 10.0 SDK](https://dotnet.microsoft.com/)
-- Instancia de SQL Server activa con la base `DonativosDB`
+- Instancia de PostgreSQL 16 activa con la base `donativos_db` inicializada mediante `database/init.sql`
 
 ### 1. Restaurar dependencias y compilar:
 ```bash
@@ -118,27 +121,50 @@ dotnet run --project src/SistemaDonativos.Web
 
 | Variable | Descripción | Valor por Defecto en Docker |
 | :--- | :--- | :--- |
-| `ConnectionStrings__donativosCn` | Cadena de conexión a SQL Server | `Server=sqlserver,1433;Database=DonativosDB;User Id=sa;...` |
+| `ConnectionStrings__donativosCn` | Cadena de conexión a PostgreSQL | `Host=postgres;Port=5432;Database=donativos_db;Username=donativos;Password=...` |
 | `apiUrl` | URL de la API consumida por la Web | `http://api:8080/` |
 | `ASPNETCORE_ENVIRONMENT` | Entorno de ASP.NET Core | `Production` (Docker) / `Development` (Local) |
 | `FileStorage__NasPath` | Ruta para almacenamiento persistente de archivos/comprobantes | `/app/uploads` (volumen `web-uploads`) |
+| `DataProtection__KeysPath` | Carpeta persistente para llaves de sesión/cookies Web | `/app/keys` (volumen `web-keys`) |
 | `logPath__path` | Ruta para logs estructurados | `/app/logs/api-.txt` |
 
 ---
 
 ## ✨ Mejoras de Arquitectura y Rendimiento Implementadas
 
-1. **Monorepo Unificado**:
-   - Integración de proyectos antes dispersos en repositorios separados en una arquitectura limpia y desacoplada mediante `src/SistemaDonativos.Shared`.
-2. **Acceso Asíncrono no Bloqueante**:
-   - Migración de métodos sincrónicos a `async`/`await` (`OpenAsync()`, `ExecuteReaderAsync()`, `CancellationToken`) en servicios críticos de autenticación y datos, liberando hilos del ThreadPool de ASP.NET Core.
-3. **Observabilidad y Manejo Global de Errores**:
-   - `GlobalExceptionHandlerMiddleware`: Captura centralizada de excepciones que genera respuestas consistentes `{ message, reference_id, status }`.
-   - Trazabilidad con cabecera `X-Correlation-Id` en cada petición.
-   - Endpoint de salud nativo `/health` que responde `200 OK (Healthy)`.
-   - Logging estructurado con `ILogger<T>` reemplazando impresiones directas en consola.
-4. **Seguridad y Compatibilidad Linux en Contenedores**:
-   - Estandarización de nombres de assets estáticos a minúsculas (`login.css`), resolviendo discrepancias de *case-sensitivity* en sistemas de archivos Linux.
-   - Ejecución de contenedores bajo usuarios no privilegiados en producción.
+1. **Migración a PostgreSQL 16 Nativo**:
+   - Reemplazo completo de SQL Server emulado (`~1.5 GB`) por PostgreSQL 16 Alpine nativo (`~90 MB`), reduciendo drásticamente el consumo de memoria RAM y eliminando pasos manuales de restauración en el primer arranque.
+   - Esquema relacional e inicialización declarativa mediante `database/init.sql`, manteniendo compatibilidad criptográfica con los hashes de contraseña de usuarios existentes.
+2. **Monorepo Unificado**:
+   - Integración de proyectos en una arquitectura limpia y desacoplada mediante `src/SistemaDonativos.Shared`.
+3. **Acceso Asíncrono no Bloqueante**:
+   - Consultas y reportes ejecutados de forma asíncrona con `Npgsql` (`OpenAsync()`, `ExecuteReaderAsync()`) y EF Core.
+4. **Observabilidad y Manejo Global de Errores**:
+   - `GlobalExceptionHandlerMiddleware`: Captura centralizada de excepciones con respuestas consistentes `{ message, reference_id, status }`.
+   - Trazabilidad con cabecera `X-Correlation-Id` en cada petición y endpoint `/health`.
 5. **Renovación Visual y Accesibilidad**:
-   - Rediseño de la interfaz de acceso utilizando **Plus Jakarta Sans**, efectos de profundidad ambiental, soporte para lectores de pantalla, estados `:focus-visible` accesibles y protección contra doble envío mediante feedback visual animado.
+   - Interfaz moderna y responsiva en el portal MVC con soporte de almacenamiento persistente de archivos mediante volúmenes Docker (`web-uploads`).
+   - Sistema de identidad configurable **White-Label** basado en los tokens normativos de **NightRaven** (`Inter`, `JetBrains Mono`, `Obsidian #111827`, `Azure #2563EB`, `Crimson #B91C1C`).
+
+---
+
+## 🎨 Personalización de Marca (White-Label)
+
+El portal web utiliza por defecto los tokens normativos y activos oficiales de **NightRaven** ubicados en `src/SistemaDonativos.Web/wwwroot/assets/brand/nightraven/`.
+
+Para adaptar el sistema a un cliente u organización distinta sin modificar el código ni las vistas, sobrescribe la sección `Branding` en `appsettings.Production.json` o mediante variables de entorno en `docker-compose.yml`:
+
+| Variable (`Branding__*`) | Descripción | Valor por Defecto |
+| :--- | :--- | :--- |
+| `Branding__OrganizationName` | Nombre completo mostrado en Login y comprobantes | `Sistema Integral de Donativos` |
+| `Branding__ShortName` | Título corto en pestaña, topbar y sidebar | `Sistema de Donativos` |
+| `Branding__Subtitle` | Subtítulo operativo bajo la marca | `Control de Inventario y Acopio` |
+| `Branding__LogoDarkPath` | Ruta del logotipo para fondo oscuro (Login) | `/assets/brand/nightraven/logo-normative.svg` |
+| `Branding__MarkPath` | Ruta del isotipo/mark para sidebar, móvil e impresiones | `/assets/brand/nightraven/nightraven-mark-on-light.svg` |
+| `Branding__EmailLogoPath` | Ruta PNG del logotipo/isotipo para correos electrónicos | `/assets/brand/nightraven/nightraven-mark-on-light.png` |
+| `Branding__FaviconPath` | Ruta del favicon SVG | `/assets/brand/nightraven/nightraven-mark-on-light.svg` |
+| `Branding__PrimaryColor` | Color primario de acción y énfasis | `#2563EB` |
+| `Branding__BaseColor` | Color base de barras y texto principal | `#111827` |
+| `Branding__AccentDangerColor` | Color de alertas y errores | `#B91C1C` |
+| `Branding__ShowPoweredBy` | Mostrar firma tecnológica de pie (`true` / `false`) | `true` |
+| `Branding__PoweredByText` | Texto de autoría / plataforma | `Erick David Mejía Pérez · NightRaven` |

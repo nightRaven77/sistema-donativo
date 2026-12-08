@@ -1,28 +1,26 @@
 services:
   # ====================================================================
-  # Base de Datos SQL Server 2022
+  # Base de Datos PostgreSQL 16 (Alpine - Nativo ARM64 / x86_64)
   # ====================================================================
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+  postgres:
+    image: postgres:16-alpine
     container_name: donativos-db
-    platform: linux/amd64
-    user: root
     restart: unless-stopped
     environment:
-      - ACCEPT_EULA=Y
-      - MSSQL_SA_PASSWORD=Donativos2026!
-      - MSSQL_PID=Developer
+      - POSTGRES_DB=donativos_db
+      - POSTGRES_USER=donativos
+      - POSTGRES_PASSWORD=Donativos2026!
+      - TZ=America/Mexico_City
     ports:
-      - "14333:1433"
+      - "5432:5432"
     volumes:
-      - sqlserver-data:/var/opt/mssql/data
-      - ./respaldoDonativos.bak:/var/opt/mssql/backup/respaldoDonativos.bak:ro
+      - postgres-data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Donativos2026!' -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'Donativos2026!' -Q 'SELECT 1'"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U donativos -d donativos_db"]
+      interval: 5s
       timeout: 5s
       retries: 10
-      start_period: 15s
     networks:
       - donativos-network
 
@@ -40,12 +38,12 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__donativosCn=Server=sqlserver,1433;Database=DonativosDB;User Id=sa;Password=Donativos2026!;TrustServerCertificate=True;MultipleActiveResultSets=true;
+      - ConnectionStrings__donativosCn=Host=postgres;Port=5432;Database=donativos_db;Username=donativos;Password=Donativos2026!;
       - logPath__path=/app/logs/api-.txt
     volumes:
       - api-logs:/app/logs
     depends_on:
-      sqlserver:
+      postgres:
         condition: service_healthy
     networks:
       - donativos-network
@@ -66,10 +64,13 @@ services:
       - ASPNETCORE_URLS=http://+:8080
       - apiUrl=http://api:8080/
       - FileStorage__NasPath=/app/uploads
+      - DataProtection__KeysPath=/app/keys
     volumes:
       - web-uploads:/app/uploads
+      - web-keys:/app/keys
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     networks:
       - donativos-network
 
@@ -79,5 +80,6 @@ networks:
 
 volumes:
   api-logs:
-  sqlserver-data:
+  postgres-data:
+  web-keys:
   web-uploads:

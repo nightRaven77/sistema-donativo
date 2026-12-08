@@ -1,0 +1,12 @@
+@{
+    var brand = BrandingConfig.Value;
+}
+<link href="~/assets/brand/nightraven/nightraven.css" rel="stylesheet" asp-append-version="true" />
+<style>
+    :root {
+        --brand-base: @(string.IsNullOrWhiteSpace(brand.BaseColor) ? "#111827" : brand.BaseColor);
+        --brand-primary: @(string.IsNullOrWhiteSpace(brand.PrimaryColor) ? "#2563EB" : brand.PrimaryColor);
+        --brand-danger: @(string.IsNullOrWhiteSpace(brand.AccentDangerColor) ? "#B91C1C" : brand.AccentDangerColor);
+        --brand-surface: @(string.IsNullOrWhiteSpace(brand.SurfaceColor) ? "#F8FAFC" : brand.SurfaceColor);
+    }
+</style>

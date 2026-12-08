@@ -2,12 +2,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using donativos.Services;
 using donativos.Middleware;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RazorLight;
@@ -27,6 +29,19 @@ namespace donativos
         // For more information on how to configure your application, visit https://go.microsoft.com/fwlink/?LinkID=398940
         public void ConfigureServices(IServiceCollection services)
         {
+            // Configuración White-Label de marca (NightRaven por defecto)
+            services.Configure<donativos.Models.BrandingOptions>(Configuration.GetSection("Branding"));
+
+            // Persistir llaves de DataProtection si está configurado (evita invalidar cookies al reiniciar contenedor)
+            var dataProtectionKeysPath = Configuration["DataProtection:KeysPath"];
+            if (!string.IsNullOrWhiteSpace(dataProtectionKeysPath))
+            {
+                Directory.CreateDirectory(dataProtectionKeysPath);
+                services.AddDataProtection()
+                    .SetApplicationName("SistemaDonativos.Web")
+                    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeysPath));
+            }
+
             // ? Configurar serialización JSON global con camelCase
             services.AddControllersWithViews()
                 .AddJsonOptions(options =>

@@ -11,6 +11,7 @@ namespace donativos.Models
         public string NombreCentroAcopio { get; set; }
         public string EmailDestino { get; set; }
         public string LogoContentId { get; set; }
+        public BrandingOptions Branding { get; set; }
     }
 
     public class ArticuloAgradecimientoDTO

@@ -7,13 +7,18 @@ using Microsoft.Extensions.Hosting;
 
 using System;
 using System.IO;
+using System.Linq;
+using System.Text.Json;
 
 using Microsoft.IdentityModel.Tokens;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 
 using System.Security.Cryptography;
+using apiDonativos.HealthChecks;
 using apiDonativos.Services;
 using apiDonativos.Services.Catalogos;
 using apiDonativos.Middleware;
@@ -34,9 +39,9 @@ namespace apiDonativos
         // This method gets called by the runtime. Use this method to add services to the container.
         public void ConfigureServices(IServiceCollection services)
         {
-            // Database configuration
+            // Database configuration (PostgreSQL)
             services.AddDbContext<ApplicationDbContext>(options =>
-                options.UseSqlServer(_configuration.GetConnectionString("donativosCn")));
+                options.UseNpgsql(_configuration.GetConnectionString("donativosCn")));
 
             // variable que procesará y generará la llave pública
             string pathKey = Path.Combine(contentRoot, _configuration["Jwt:Asymmetric:PublicKey"]);
@@ -113,7 +118,8 @@ namespace apiDonativos
 
             // Health Checks para monitoreo de estado
             services.AddHealthChecks()
-                .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("API Donativos en línea y operativa"));
+                .AddCheck("self", () => Microsoft.Extensions.Diagnostics.HealthChecks.HealthCheckResult.Healthy("API Donativos en línea y operativa"))
+                .AddCheck<PostgresHealthCheck>("postgresql", tags: new[] { "db", "ready" });
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
@@ -147,7 +153,28 @@ namespace apiDonativos
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();
-                endpoints.MapHealthChecks("/health");
+                endpoints.MapHealthChecks("/health", new HealthCheckOptions
+                {
+                    ResponseWriter = async (context, report) =>
+                    {
+                        context.Response.ContentType = "application/json";
+                        var payload = new
+                        {
+                            status = report.Status.ToString(),
+                            totalDurationMs = Math.Round(report.TotalDuration.TotalMilliseconds, 2),
+                            checks = report.Entries.ToDictionary(
+                                entry => entry.Key,
+                                entry => new
+                                {
+                                    status = entry.Value.Status.ToString(),
+                                    description = entry.Value.Description,
+                                    durationMs = Math.Round(entry.Value.Duration.TotalMilliseconds, 2)
+                                })
+                        };
+
+                        await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+                    }
+                });
             });
         }
     }

@@ -11,11 +11,14 @@ namespace apiDonativos
     {
         public static void Main(string[] args)
         {
-            // ✅ Leer configuración de appsettings.json
+            AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
+            // ✅ Leer configuración de appsettings.json y variables de entorno
             var configuration = new ConfigurationBuilder()
                 .SetBasePath(Directory.GetCurrentDirectory())
                 .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
                 .AddJsonFile($"appsettings.{Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production"}.json", optional: true)
+                .AddEnvironmentVariables()
                 .Build();
 
             var baseDirectory = AppContext.BaseDirectory;
