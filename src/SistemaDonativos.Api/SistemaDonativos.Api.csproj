@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SistemaDonativos.Shared\SistemaDonativos.Shared.csproj" />
+    <InternalsVisibleTo Include="SistemaDonativos.Tests" />
   </ItemGroup>
 
   <ItemGroup>

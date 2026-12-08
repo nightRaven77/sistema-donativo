@@ -13,5 +13,7 @@
 database/
 .env
 secrets/
+backups/
+tests/
 *.der
 scripts/

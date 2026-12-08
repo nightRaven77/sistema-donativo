@@ -9,6 +9,7 @@ node_modules
 .env
 state/
 secrets/
+backups/
 *.der
 
 # User-specific files

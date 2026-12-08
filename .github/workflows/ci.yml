@@ -1,0 +1,36 @@
+name: CI - Tests & Docker Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+          include-prerelease: true
+
+      - name: Run xUnit tests
+        run: dotnet test tests/SistemaDonativos.Tests/SistemaDonativos.Tests.csproj -c Release --verbosity normal
+
+  docker-build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build API Docker image
+        run: docker build -f src/SistemaDonativos.Api/Dockerfile -t sistema-donativos-api:ci .
+
+      - name: Build Web Docker image
+        run: docker build -f src/SistemaDonativos.Web/Dockerfile -t sistema-donativos-web:ci .

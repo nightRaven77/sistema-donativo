@@ -147,6 +147,32 @@ dotnet run --project src/SistemaDonativos.Web
 
 ---
 
+## 🧪 Pruebas Automatizadas y CI
+
+El repositorio incluye pruebas unitarias con xUnit en `tests/SistemaDonativos.Tests` y validación automática en GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+Para ejecutarlas localmente sin instalar el SDK de .NET en el host:
+```bash
+docker run --rm -v "$(pwd)":/src:ro mcr.microsoft.com/dotnet/sdk:10.0-preview \
+  bash -c "cp -r /src /work && cd /work && dotnet test tests/SistemaDonativos.Tests/SistemaDonativos.Tests.csproj -c Release --verbosity normal"
+```
+
+---
+
+## 💾 Respaldos y Restauración
+
+Para respaldar PostgreSQL (`donativos_db.dump`) y los comprobantes del volumen `web-uploads` (`web-uploads.tar.gz`) bajo `./backups/<timestamp>/`:
+```bash
+./scripts/backup.sh
+```
+
+Para restaurar desde una carpeta de respaldo (requiere confirmación explícita):
+```bash
+./scripts/restore.sh ./backups/<timestamp> --confirm
+```
+
+---
+
 ## ✨ Mejoras de Arquitectura y Rendimiento Implementadas
 
 1. **Migración a PostgreSQL 16 Nativo**:
