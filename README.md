@@ -4,6 +4,16 @@ Sistema integral de gestión de donaciones, control de existencias en almacenes,
 
 ---
 
+## 📚 Documentación
+
+| Guía | Contenido |
+| :--- | :--- |
+| [Arquitectura del Sistema](docs/ARQUITECTURA.md) | Topología Docker, estructura del monorepo, esquema PostgreSQL (20 tablas), seguridad JWT/DataProtection y observabilidad. |
+| [Referencia de API REST](docs/API.md) | Endpoints por módulo (Auth, Donativos, Salidas, Traspasos, Consultas, Reportes y Catálogos), autenticación Bearer y formato de errores. |
+| [Despliegue y Operación](docs/DESPLIEGUE_Y_OPERACION.md) | Alta de nuevos clientes, configuración White-Label, proxy inverso (Caddy/Nginx), respaldos y solución de fallos frecuentes. |
+
+---
+
 ## 🏛️ Arquitectura del Proyecto
 
 El proyecto está organizado como un **Monorepo** moderno en **.NET 10** bajo una única solución (`SistemaDonativos.sln`), permitiendo compartir contratos, optimizar la compilación y gestionar los despliegues de forma unificada.
@@ -12,9 +22,12 @@ El proyecto está organizado como un **Monorepo** moderno en **.NET 10** bajo un
 sistema-donativos/
 ├── SistemaDonativos.sln         # Solución principal que agrupa todos los proyectos
 ├── docker-compose.yml           # Orquestación de servicios (PostgreSQL + API + Web)
-├── .dockerignore                # Reglas de exclusión para imágenes Docker
+├── .env.example                 # Plantilla de variables de entorno
+├── .github/workflows/ci.yml     # Pipeline CI (pruebas xUnit + build Docker)
 ├── database/
 │   └── init.sql                 # Esquema PostgreSQL (20 tablas) y datos semilla iniciales
+├── docs/                        # Documentación técnica y de operación
+├── scripts/                     # Utilidades de llaves JWT, respaldo y restauración
 ├── src/
 │   ├── SistemaDonativos.Shared/ # Biblioteca de clases común (.NET 10)
 │   │   ├── Models/              # DTOs y contratos compartidos (ej. AuthDtos.cs)
@@ -22,6 +35,7 @@ sistema-donativos/
 │   │
 │   ├── SistemaDonativos.Api/    # Backend REST API (.NET 10)
 │   │   ├── Controllers/         # Endpoints REST (Auth, Donativos, Inventario, Reportes, etc.)
+│   │   ├── HealthChecks/        # Verificación real contra PostgreSQL (/health)
 │   │   ├── Middleware/          # Manejador global de excepciones y correlación
 │   │   ├── Services/            # Lógica de negocio y consultas Npgsql / EF Core
 │   │   ├── Dockerfile           # Construcción multi-stage optimizada
@@ -29,10 +43,13 @@ sistema-donativos/
 │   │
 │   └── SistemaDonativos.Web/    # Frontend MVC (.NET 10)
 │       ├── Controllers/         # Controladores de presentación (Acceso, Registros, etc.)
-│       ├── Views/               # Vistas Razor con diseño responsivo moderno
-│       ├── wwwroot/             # Assets estáticos (CSS, JS, imágenes institucionales)
+│       ├── Models/              # ViewModels y configuración White-Label (BrandingOptions)
+│       ├── Views/               # Vistas Razor responsivas y temas de marca
+│       ├── wwwroot/             # Assets estáticos (CSS, JS, activos NightRaven)
 │       ├── Dockerfile           # Construcción multi-stage
 │       └── SistemaDonativos.Web.csproj
+└── tests/
+    └── SistemaDonativos.Tests/  # Pruebas unitarias xUnit
 ```
 
 ---
@@ -209,5 +226,6 @@ Para adaptar el sistema a un cliente u organización distinta sin modificar el c
 | `Branding__PrimaryColor` | Color primario de acción y énfasis | `#2563EB` |
 | `Branding__BaseColor` | Color base de barras y texto principal | `#111827` |
 | `Branding__AccentDangerColor` | Color de alertas y errores | `#B91C1C` |
+| `Branding__SurfaceColor` | Color de superficie base en fondo y tablas | `#F8FAFC` |
 | `Branding__ShowPoweredBy` | Mostrar firma tecnológica de pie (`true` / `false`) | `true` |
 | `Branding__PoweredByText` | Texto de autoría / plataforma | `Erick David Mejía Pérez · NightRaven` |
